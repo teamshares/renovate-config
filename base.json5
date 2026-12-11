@@ -23,6 +23,9 @@
       "token": "{{ secrets.GITHUB_COM_TOKEN }}"
     },
   ],
+  // Temporary: no lock file maintenance for .terraform.lock.hcl. This manager-level setting wins
+  // over the top-level lockFileMaintenance in app.json5. See "Terraform" in packageRules below.
+  terraform: { lockFileMaintenance: { enabled: false } }, // HCSEC-2026-64 freeze
   packageRules: [
     // --- Labels ---
     { matchManagers: ["bundler"], addLabels: ["ruby"] },
@@ -129,6 +132,39 @@
       // resolves packageRules against depName instead of packageName for this datasource.
       matchDepNames: ["teamshares_rails"],
       enabled: false
-    }
+    },
+
+    // --- Terraform ---
+    // Terraform updates are never automerged, wait 7 days after release, and stay out of the
+    // all-patches group. These rules come last so that they win over the grouping and
+    // auto-merge rules above. Separate rules, because every match* field of one rule must match.
+    // HashiCorp's bulletin HCSEC-2026-64 asks users to "temporarily avoid automated upgrades",
+    // so the lines that end in a freeze comment disable these updates for now. To lift the
+    // freeze, delete those lines (here, and the terraform block at the top with its comment).
+    { // Everything the terraform manager finds in .tf files: providers, required_version, modules
+      matchManagers: ["terraform"],
+      groupName: null,
+      automerge: false,
+      minimumReleaseAge: "7 days",
+      enabled: false, // HCSEC-2026-64 freeze
+    },
+    { // The Terraform version: depName "hashicorp/terraform" (terraform manager, required_version)
+      // and "terraform" (asdf, .tool-versions). Keep both in config:base's "terraform monorepo"
+      // group so that they move together; groupSlug: null drops the "all-patches" slug.
+      matchDepNames: ["hashicorp/terraform", "terraform"],
+      groupName: "terraform monorepo",
+      groupSlug: null,
+      automerge: false,
+      minimumReleaseAge: "7 days",
+      enabled: false, // HCSEC-2026-64 freeze
+    },
+    { // dflook/terraform-* GitHub Actions: keep them in their own group (see Grouping above)
+      matchPackageNames: ["/^dflook/terraform-/"],
+      groupName: "dflook terraform actions",
+      groupSlug: null,
+      automerge: false,
+      minimumReleaseAge: "7 days",
+      enabled: false, // HCSEC-2026-64 freeze
+    },
   ]
 }
